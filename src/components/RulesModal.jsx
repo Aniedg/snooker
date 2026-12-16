@@ -1,0 +1,29 @@
+export default function RulesModal({ isOpen, onClose }) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-content" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <h2>How to play</h2>
+          <button className="close-btn" onClick={onClose} aria-label="Close rules">&times;</button>
+        </div>
+        <div className="modal-body">
+          <h3>Controls</h3>
+          <ul>
+            <li><strong>Place the white:</strong> Click a position inside the D, then confirm. Occupied spots are adjusted to the nearest free position.</li>
+            <li><strong>Aim:</strong> Drag across the table to change direction. Set power and spin at the right of the table, then select Strike.</li>
+            <li><strong>Camera:</strong> Select Free camera to orbit and zoom around the table. Select Cue view to return to the shot.</li>
+            <li><strong>Guides:</strong> Toggle the aiming line and predicted contact with Guides on/off.</li>
+          </ul>
+          <h3>Scoring</h3>
+          <p>Pot a red for one point, then a nominated colour. Continue alternating until the reds are gone. Clear the colours in order: yellow, green, brown, blue, pink, black.</p>
+          <p>A foul gives the other player at least four points. Potting the white, missing every ball, or striking the wrong ball first are fouls.</p>
+        </div>
+        <div className="modal-footer">
+          <button className="confirm-btn" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
