@@ -38,10 +38,32 @@ test('fast middle-pocket shot is captured without tunnelling', () => {
   assert.equal(result.pots, 1);
 });
 
-test('shot along cushion enters the middle pocket', () => {
-  const result = run(ball(-0.8, SZ - BALL_RADIUS + 0.002, 3.5, 0), 60);
-  assert.equal(result.pots, 1);
-});
+for (const side of [-1, 1]) {
+  const id = side < 0 ? 'ML' : 'MR';
+  test(`${id}: rail-hugging ball rolls past the mouth at full speed`, () => {
+    const { b } = run(ball(-0.8, side*(SZ-BALL_RADIUS), 4.5, 0), 16);
+    assert.ok(b.active && !b.potting && b.x > 0.2);
+    assert.ok(Math.abs(b.z-side*(SZ-BALL_RADIUS)) < 0.0001);
+  });
+
+  test(`${id}: shallow approach clips the jaw but a steeper cut drops`, () => {
+    function approach(angle) {
+      const dx = Math.cos(angle), dz = side*Math.sin(angle);
+      return run(ball(-0.3*dx, side*SZ-0.3*dz, 2*dx, 2*dz), 30).b;
+    }
+    const miss = approach(Math.PI/6);
+    assert.ok(miss.active && !miss.potting && miss.vz*side < 0);
+    const pot = approach(Math.PI/3);
+    assert.equal(pot.potTarget, id);
+    assert.equal(pot.active, false);
+  });
+
+  test(`${id}: ball along the rail can still reach the far corner`, () => {
+    const { b } = run(ball(-0.8, side*(SZ-BALL_RADIUS), 3.5, 0), 75);
+    assert.equal(b.potTarget, side < 0 ? 'TL' : 'TR');
+    assert.equal(b.active, false);
+  });
+}
 
 test('parallel near miss stays on cloth', () => {
   const result = run(ball(-0.8, SZ - 0.09, 3.5, 0), 20);

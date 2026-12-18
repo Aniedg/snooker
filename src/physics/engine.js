@@ -7,12 +7,14 @@ export const BALL_RADIUS = 0.02625; // 52.5mm / 2 → scale: 1 unit = ~1m
 // Shared table geometry. Every visible cushion and jaw is rendered from these segments.
 export const LX = 1.755;
 export const SZ = 0.876;
-export const CORNER_RADIUS = 0.082;
-export const MIDDLE_RADIUS = 0.075;
-const CORNER_OFFSET = 0.03;
-const MIDDLE_OFFSET = 0.038;
-export const CORNER_MOUTH = Math.sqrt(CORNER_RADIUS ** 2 - CORNER_OFFSET ** 2) - CORNER_OFFSET;
-export const MIDDLE_MOUTH = Math.sqrt(MIDDLE_RADIUS ** 2 - MIDDLE_OFFSET ** 2);
+// Width between the cushion noses, measured across the entrance.
+// The middle shelf leaves cloth under a ball travelling parallel to the rail.
+export const CORNER_MOUTH = 0.098 / Math.SQRT2;
+export const MIDDLE_MOUTH = 0.092 / 2;
+export const CORNER_OFFSET = 0.016;
+export const MIDDLE_OFFSET = 0.055;
+export const CORNER_RADIUS = Math.hypot(CORNER_MOUTH + CORNER_OFFSET, CORNER_OFFSET);
+export const MIDDLE_RADIUS = Math.hypot(MIDDLE_MOUTH, MIDDLE_OFFSET);
 
 export const POCKETS = [
   ...[-1, 1].flatMap(xSide => [-1, 1].map(zSide => ({
@@ -43,7 +45,7 @@ export const CUSHIONS = [
   ])),
   ...[-1, 1].flatMap(zs => [-1, 1].map(xs => ({
     jaw: true, x1: xs * MIDDLE_MOUTH, z1: zs * SZ,
-    x2: xs * (MIDDLE_MOUTH + 0.018), z2: zs * (SZ + 0.037),
+    x2: xs * (MIDDLE_MOUTH + 0.008), z2: zs * (SZ + 0.037),
   }))),
 ];
 

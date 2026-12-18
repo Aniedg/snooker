@@ -1,7 +1,7 @@
 import { RoundedBox } from '@react-three/drei';
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { POCKETS, CUSHIONS, LX, SZ, CORNER_MOUTH, MIDDLE_MOUTH } from '../physics/engine';
+import { POCKETS, CUSHIONS, LX, SZ, CORNER_MOUTH, MIDDLE_MOUTH, CORNER_OFFSET, MIDDLE_OFFSET } from '../physics/engine';
 
 // Re-export constants used outside the engine
 const TABLE_W = LX * 2;  // total felt play area width (X)
@@ -11,7 +11,7 @@ const TABLE_D = SZ * 2; // total felt play area depth (Z)
 // tips around the back of the pocket, leaving the cloth side open.
 const railInset = 0.028;
 const railWidth = 0.108;
-const middleTrim = 0.023;
+const middleTrim = 0.015;
 const leatherBevel = 0.003;
 
 function PocketBack({ pocket }) {
@@ -157,8 +157,8 @@ export default function Table() {
         shape.lineTo(pk.x + pk.r * Math.cos(angle), pk.z + pk.r * Math.sin(angle));
       }
     };
-    const ca = Math.atan2(0.03, CORNER_MOUTH + 0.03);
-    const ma = Math.atan2(0.038, MIDDLE_MOUTH);
+    const ca = Math.atan2(CORNER_OFFSET, CORNER_MOUTH + CORNER_OFFSET);
+    const ma = Math.atan2(MIDDLE_OFFSET, MIDDLE_MOUTH);
     shape.moveTo(-LX + CORNER_MOUTH, -SZ);
     shape.lineTo(-MIDDLE_MOUTH, -SZ);
     arc(byId.ML, Math.PI - ma, ma);
@@ -245,18 +245,26 @@ export default function Table() {
         const z = (seg.z1 + seg.z2) / 2;
         const outerX = Math.abs(dx) < 0.0001 ? Math.sign(x) : 0;
         const outerZ = Math.abs(dz) < 0.0001 ? Math.sign(z) : 0;
+        // Keep the visible jaw face on the collision line. Put the entire
+        // thickness on the timber side, away from the pocket centre.
+        let faceX = outerX, faceZ = outerZ;
+        if (seg.jaw) {
+          const pocket = POCKETS.find(p => Math.hypot(seg.x1-p.x, seg.z1-p.z) < p.r+0.001);
+          const sign = Math.sign((x-pocket.x)*(-dz) + (z-pocket.z)*dx);
+          faceX = -dz * sign / length;
+          faceZ = dx * sign / length;
+        }
         // Leave room for the flared middle jaws at the centre ends only.
         const trim = outerZ ? middleTrim : 0;
         const timberLength = length - trim;
         const timberOffset = (outerZ-outerX)*(railInset+railWidth/2);
         return (
           <group key={i}>
-            <mesh position={[x + outerX * (seg.jaw ? 0 : 0.018), 0.023,
-              z + outerZ * (seg.jaw ? 0 : 0.018)]}
-              rotation={[0, angle, 0]} castShadow receiveShadow>
-              <boxGeometry args={[length, 0.044, seg.jaw ? 0.018 : 0.036]} />
+            <RoundedBox position={[x + faceX * 0.018, 0.023, z + faceZ * 0.018]}
+              rotation={[0, angle, 0]} args={[length, 0.044, 0.036]}
+              radius={seg.jaw ? 0.005 : 0.002} smoothness={3} castShadow receiveShadow>
               <meshStandardMaterial color={cushionColor} roughness={0.9} />
-            </mesh>
+            </RoundedBox>
             {!seg.jaw && (
               <mesh position={[x + outerX * 0.005, 0.043, z + outerZ * 0.005]}
                 rotation={[0, angle, Math.PI / 2]} castShadow>
@@ -264,12 +272,7 @@ export default function Table() {
                 <meshStandardMaterial color="#175e39" roughness={0.9} />
               </mesh>
             )}
-            {seg.jaw ? (
-              <mesh position={[seg.x2, 0.023, seg.z2]} castShadow>
-                <sphereGeometry args={[0.012, 12, 8]} />
-                <meshStandardMaterial color={cushionColor} roughness={0.85} />
-              </mesh>
-            ) : (
+            {!seg.jaw && (
               <group position={[x+Math.sign(x)*trim/2,0,z]} rotation={[0,angle,0]}>
                 <RoundedBox position={[0,0.02,timberOffset]}
                   args={[timberLength,0.072,railWidth]} radius={0.006} smoothness={3} castShadow receiveShadow>
