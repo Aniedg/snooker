@@ -16,10 +16,12 @@ export default function Cue() {
   const shotStrokeFrame = useGameStore(s => s.shotStrokeFrame);
   const shotCuePosition = useGameStore(s => s.shotCuePosition);
 
+  const computer = useGameStore(s=>s.mode==='solo' && s.turn===2);
   const isAiming = gameState === 'aiming' && !cueBallInHand;
 
+  const spin=useGameStore(s=>s.cueSpin);
   const strikeElapsed = shotStrokeFrame / 60;
-  const isStriking = gameState === 'moving' && strikeElapsed < 0.14 && shotCuePosition;
+  const isStriking = gameState === 'moving' && strikeElapsed < 0.22 && shotCuePosition;
   if (!isAiming && !isStriking) return null;
 
   const liveCue = balls.find(b => b.id === 'cue');
@@ -32,13 +34,17 @@ export default function Cue() {
 
   if (isStriking) {
     activeAngle = shotAngle;
-    activePower = strikeElapsed < 0.045
-      ? shotPower * (1 - strikeElapsed / 0.045)
-      : Math.min(0.2, (strikeElapsed - 0.045) * 2);
+    activePower = shotStrokeFrame <= 4
+      ? shotPower * (1 - (shotStrokeFrame / 4) ** 2)
+      : 0.26 * ((shotStrokeFrame - 4) / 9) ** 2;
   }
 
   const pullback = activePower * 0.19;
-  const { tipOffset, tipY, elevation } = cueClearance(cue.x, cue.z, activeAngle, pullback);
+  const contact = isStriking ? shotCuePosition.spin : spin;
+  const side = contact.x * 0.011;
+  const px = cue.x - Math.sin(activeAngle)*side;
+  const pz = cue.z + Math.cos(activeAngle)*side;
+  const { tipOffset, tipY, elevation } = cueClearance(px,pz,activeAngle,pullback,contact.y);
 
   // Aiming ray
   const hit = castAimRay(cue, activeAngle, balls);
@@ -52,7 +58,7 @@ export default function Cue() {
     <group>
       {/* ── Cue stick body ─────────────────────────────────────────── */}
       <group
-        position={[cue.x, tipY, cue.z]}
+        position={[px, tipY, pz]}
         rotation={[0, -activeAngle, -elevation]}
       >
         <group position={[-tipOffset, 0, 0]}>
@@ -100,7 +106,7 @@ export default function Cue() {
       </group>
 
       {/* ── Aiming guides (only visible in Easy Mode) ───────────────── */}
-      {difficulty === 'easy' && isAiming && (
+      {difficulty === 'easy' && !computer && isAiming && (
         <>
           {/* ── Aiming guide line (dashed) ──────────────────────────────── */}
           <Line

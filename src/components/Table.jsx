@@ -1,3 +1,5 @@
+import { RoundedBox } from '@react-three/drei';
+import { PocketIron } from './ClubRoom';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { POCKETS, CUSHIONS, LX, SZ, CORNER_MOUTH, MIDDLE_MOUTH } from '../physics/engine';
@@ -15,7 +17,7 @@ export default function Table() {
     const ctx = canvas.getContext('2d');
 
     // Felt background: rich tournament deep green
-    ctx.fillStyle = '#0d3a1b';
+    ctx.fillStyle = '#14633e';
     ctx.fillRect(0, 0, W, H);
 
     // Subtle directional nap grain
@@ -56,7 +58,7 @@ export default function Table() {
     const [, bCy0] = toC(0, -0.876);
     const [, bCy1] = toC(0,  0.876);
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(bCx, bCy0);
     ctx.lineTo(bCx, bCy1);
@@ -109,7 +111,7 @@ export default function Table() {
         shape.lineTo(pk.x + pk.r * Math.cos(angle), pk.z + pk.r * Math.sin(angle));
       }
     };
-    const ca = Math.atan2(0.03, CORNER_MOUTH);
+    const ca = Math.atan2(0.03, CORNER_MOUTH + 0.03);
     const ma = Math.atan2(0.038, MIDDLE_MOUTH);
     shape.moveTo(-LX + CORNER_MOUTH, -SZ);
     shape.lineTo(-MIDDLE_MOUTH, -SZ);
@@ -128,13 +130,13 @@ export default function Table() {
     return shape;
   }, []);
 
-  const cushionColor = '#123f24';
+  const cushionColor = '#125334';
   const woodTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#482717';
+    ctx.fillStyle = '#64331d';
     ctx.fillRect(0, 0, 512, 128);
     let seed = 7351;
     for (let n = 0; n < 90; n++) {
@@ -156,9 +158,9 @@ export default function Table() {
   return (
     <group>
       {/* ── Outer room floor (snooker hall atmosphere) ────────────────── */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.52, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.86, 0]} receiveShadow>
         <planeGeometry args={[20, 12]} />
-        <meshStandardMaterial color="#0e1410" roughness={0.95} metalness={0} />
+        <meshStandardMaterial color="#272223" roughness={0.95} metalness={0} />
       </mesh>
 
       {/* ── Table slate bed (green felt playing surface with cutouts) ── */}
@@ -175,6 +177,7 @@ export default function Table() {
       {/* Recessed leather throats sit below the actual cloth cutouts. */}
       {POCKETS.map(pk => (
         <group key={pk.id} position={[pk.x, 0, pk.z]}>
+          <PocketIron pocket={pk} />
           <mesh position={[0, -0.074, 0]}>
             <cylinderGeometry args={[pk.r, pk.r * 0.86, 0.15, 32, 1, true]} />
             <meshStandardMaterial color="#110b06" roughness={1} side={THREE.DoubleSide} />
@@ -208,7 +211,7 @@ export default function Table() {
               <mesh position={[x + outerX * 0.005, 0.043, z + outerZ * 0.005]}
                 rotation={[0, angle, Math.PI / 2]} castShadow>
                 <cylinderGeometry args={[0.006, 0.006, length, 8]} />
-                <meshStandardMaterial color="#16472a" roughness={0.9} />
+                <meshStandardMaterial color="#175e39" roughness={0.9} />
               </mesh>
             )}
             {seg.jaw ? (
@@ -217,11 +220,20 @@ export default function Table() {
                 <meshStandardMaterial color={cushionColor} roughness={0.85} />
               </mesh>
             ) : (
-              <mesh position={[x + outerX * 0.078, 0.028, z + outerZ * 0.078]}
-                rotation={[0, angle, 0]} castShadow receiveShadow>
-                <boxGeometry args={[length, 0.056, 0.105]} />
-                <meshStandardMaterial map={woodTexture} roughness={0.56} metalness={0.01} />
-              </mesh>
+              <group position={[x,0,z]} rotation={[0,angle,0]}>
+                <RoundedBox position={[0,0.02,outerZ*0.082-outerX*0.082]}
+                  args={[length,0.072,0.108]} radius={0.006} smoothness={3} castShadow receiveShadow>
+                  <meshPhysicalMaterial map={woodTexture} roughness={0.44} clearcoat={0.35} clearcoatRoughness={0.27} />
+                </RoundedBox>
+                <mesh position={[0,0.0562,(outerZ-outerX)*0.115]}>
+                  <boxGeometry args={[length-0.012,0.0006,0.002]} />
+                  <meshStandardMaterial color="#bd9054" metalness={0.45} roughness={0.38} />
+                </mesh>
+                <mesh position={[0,-0.086,(outerZ-outerX)*0.073]} castShadow>
+                  <boxGeometry args={[length,0.144,0.11]} />
+                  <meshStandardMaterial color="#392013" map={woodTexture} roughness={0.52} />
+                </mesh>
+              </group>
             )}
           </group>
         );

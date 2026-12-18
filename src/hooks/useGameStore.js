@@ -39,10 +39,10 @@ const BALL_COLORS = {
 // ─── Build initial ball array ─────────────────────────────────────────────────
 function getInitialBalls() {
   const R = BALL_RADIUS;
-  const rowSpacing = R * 2 * 0.866; // equilateral triangle spacing
+  const rowSpacing = R * 2 * Math.sqrt(3) / 2; // equilateral triangle spacing
 
   const balls = [
-    { id: 'cue',    type: 'cue',    color: BALL_COLORS.cue,    x: -1.23, z: 0,     y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1 },
+    { id: 'cue',    type: 'cue',    color: BALL_COLORS.cue,    x: -1.16, z: 0.16,  y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1 },
     { id: 'yellow', type: 'yellow', color: BALL_COLORS.yellow, ...SPOTS.yellow,     y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1 },
     { id: 'green',  type: 'green',  color: BALL_COLORS.green,  ...SPOTS.green,      y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1 },
     { id: 'brown',  type: 'brown',  color: BALL_COLORS.brown,  ...SPOTS.brown,      y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1 },
@@ -89,7 +89,7 @@ export const useGameStore = create((set, get) => ({
   gameState: 'placing',       // 'placing' | 'aiming' | 'moving' | 'nominating' | 'gameover'
   cueBallInHand: true,
   cueSpin: { x: 0, y: 0 },
-  cueAngle: Math.PI,          // pointing down the table initially
+  cueAngle: 0,          // pointing down the table initially
   cuePower: 0,
   isChargingShot: false,
   shotStrokeFrame: 0,
@@ -113,21 +113,34 @@ export const useGameStore = create((set, get) => ({
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
+  mode: 'local', skill: 'club', high: {1:0,2:0},
+  startMatch: (mode, skill, difficulty) => {
+    set({mode,skill,difficulty});
+    get().resetGame();
+  },
+  finishFrame: winner => set({
+    winner, gameState:'gameover',
+    cueBallInHand:false, cameraMode:'aim',
+  }),
+  decideFoul: sendBack => set(s => s.gameState==='foul' ? {
+    turn:sendBack ? 3-s.turn : s.turn, gameState:s.cueBallInHand?'placing':'aiming',
+  } : {}),
   resetGame: () => set({
+    winner:null, high:{1:0,2:0},
     balls: getInitialBalls(),
     renderPreviousBalls: null,
     turn: 1, scores: { 1: 0, 2: 0 }, breaks: { 1: 0, 2: 0 },
     targetBallType: 'red', nominatedColour: null, cameraMode: 'aim',
     closeMissOccurred: false,
     gameState: 'placing', cueBallInHand: true,
-    cueAngle: Math.PI, cuePower: 0, isChargingShot: false,
+    cueAngle: 0, cuePower: 0, isChargingShot: false,
     cueSpin: { x: 0, y: 0 },
     firstBallHit: null, pottedThisShot: [],
     shotAngle: 0,
     shotPower: 0,
     shotCuePosition: null,
     shotStrokeFrame: 0,
-    shotLog: ['New game! Player 1 — place the cue ball in the D.'],
+    shotLog: ['Break off from the D.'],
   }),
 
   placeCueBall: (x, z) => {
@@ -170,7 +183,7 @@ export const useGameStore = create((set, get) => ({
     const maxSpeed = 4.5;
     const speed = cuePower * maxSpeed;
     const shotCuePosition = get().balls.find(b => b.id === 'cue');
-    playCueStrikeSound(cuePower, shotCuePosition?.x ?? 0);
+
 
     set(s => ({
       balls: s.balls.map(b =>
@@ -189,7 +202,7 @@ export const useGameStore = create((set, get) => ({
       gameState: 'moving',
       renderPreviousBalls: null,
       shotStrokeFrame: 0,
-      shotCuePosition: shotCuePosition ? { x: shotCuePosition.x, z: shotCuePosition.z } : null,
+      shotCuePosition: shotCuePosition ? { x: shotCuePosition.x, z: shotCuePosition.z, spin: cueSpin } : null,
       cameraMode: 'aim',
       cueSpin: { x: 0, y: 0 },
       closeMissOccurred: false,
@@ -221,8 +234,16 @@ export const useGameStore = create((set, get) => ({
 
     if (gameState !== 'moving') return;
 
+    // Advance the cue to contact before the first ball movement.
+    const { shotStrokeFrame, shotPower, shotCuePosition } = get();
+    if (shotStrokeFrame < 4) {
+      set({shotStrokeFrame:shotStrokeFrame+1});
+      if (shotStrokeFrame===3) playCueStrikeSound(shotPower,shotCuePosition?.x ?? 0);
+      return;
+    }
+
     // Snapshot current balls before updating physics
-    const currentBallsSnapshot = get().balls.map(b => ({ ...b }));
+    const currentBallsSnapshot = get().balls;
 
     const updatedBalls = updatePhysics(get().balls, delta, {
       onBallPot:           (id, type) => get().recordPot(id, type),
@@ -248,7 +269,7 @@ export const useGameStore = create((set, get) => ({
         gameState: 'evaluating',
       });
       // Defer evaluation one tick so React can flush the state update
-      setTimeout(() => get().evaluateShot(), 0);
+      get().evaluateShot();
     } else {
       set({ balls: updatedBalls });
     }
@@ -308,30 +329,14 @@ export const useGameStore = create((set, get) => ({
       }
     }
 
-    // Wrongly potted balls (only checked if no foul yet from above)
     const potted = pottedThisShot.filter(b => b.type !== 'cue');
-    if (!foul && potted.length > 0) {
-      for (const p of potted) {
-        if (targetBallType === 'red' && p.type !== 'red') {
-          foulFor(Math.max(COLOR_VALUES[p.type], 4));
-          log(`Foul: potted ${p.type} while targeting red.`);
-          break;
-        }
-        if (targetBallType !== 'red' && p.type === 'red') {
-          foulFor(4);
-          log('Foul: potted a red while targeting a colour.');
-          break;
-        }
-        if (
-          targetBallType !== 'red' && targetBallType !== 'nominate' &&
-          p.type !== targetBallType
-        ) {
-          foulFor(Math.max(COLOR_VALUES[p.type], COLOR_VALUES[targetBallType] || 4));
-          log(`Foul: potted ${p.type} while targeting ${targetBallType}.`);
-          break;
-        }
+    for (const ball of potted) {
+      if (ball.type !== targetBallType) {
+        foulFor(COLOR_VALUES[ball.type]);
+        log('Foul: potted ' + ball.type + ' while on ' + targetBallType + '.');
       }
     }
+    if (foul) foulFor(COLOR_VALUES[targetBallType] || 4);
 
     // ── Handle Foul ───────────────────────────────────────────────────────
     let nextBalls = [...balls];
@@ -351,7 +356,7 @@ export const useGameStore = create((set, get) => ({
       log(`Player ${opp} gets +${foulValue} (foul penalty).`);
 
       // Respawn all colours potted during the foul
-      const coloursToRespawn = potted.filter(p => p.type !== 'red');
+      const coloursToRespawn = potted.filter(p => p.type !== 'red').sort((a,b)=>COLOR_VALUES[b.type]-COLOR_VALUES[a.type]);
       for (const c of coloursToRespawn) {
         nextBalls = respawnColour(c.type, nextBalls);
         log(`${c.type} respotted.`);
@@ -359,15 +364,16 @@ export const useGameStore = create((set, get) => ({
 
       if (cuePotted) {
         needsPlacement = true;
+        const spot = nearestCuePlacement(-1.16,0.16,nextBalls);
         nextBalls = nextBalls.map(b =>
-          b.id === 'cue' ? { ...b, x: -1.23, z: 0, y: 0, active: true, potting: false, scale: 1, vx: 0, vz: 0 } : b
+          b.id === 'cue' ? { ...b, ...spot, y: 0, active: true, potting: false, scale: 1, vx: 0, vz: 0 } : b
         );
       }
 
       // Reset target
       nextTarget = redsLeft ? 'red' : getLowestColourLeft(nextBalls);
       nextNominated = null;
-      nextGameState = needsPlacement ? 'placing' : 'aiming';
+      nextGameState = 'foul';
       log(`Player ${nextTurn}'s turn. Target: ${nextTarget}.`);
 
     } else {
@@ -419,15 +425,7 @@ export const useGameStore = create((set, get) => ({
               nextTarget = nextColour;
               log(`Next: ${nextColour}.`);
             } else {
-              // Black potted last — game over
-              log('Black potted — frame over!');
-              set({
-                balls: nextBalls, scores: nextScores, breaks: nextBreaks,
-                gameState: 'gameover',
-                cameraMode: 'aim',
-                shotLog: [...s.shotLog.slice(-15), ...logs],
-              });
-              return;
+              log('Black potted.');
             }
           }
         } else {
@@ -441,20 +439,29 @@ export const useGameStore = create((set, get) => ({
       }
     }
 
-    // ── Check if game is over (no balls left) ────────────────────────────
-    const remainingBalls = nextBalls.filter(b => b.active && b.id !== 'cue');
-    if (remainingBalls.length === 0) {
-      log('All balls cleared — frame over!');
-      set({
-        balls: nextBalls, scores: nextScores, breaks: nextBreaks,
-        gameState: 'gameover',
-        cameraMode: 'aim',
-        shotLog: [...s.shotLog.slice(-15), ...logs],
-      });
-      return;
+    const high = {...s.high,[turn]:Math.max(s.high[turn],nextBreaks[turn])};
+    const lastBlack = !redsLeft && !nominatedColour && targetBallType==='black';
+    if (lastBlack && (foul || potted.length)) {
+      if (nextScores[1] !== nextScores[2]) {
+        set({balls:nextBalls,scores:nextScores,breaks:nextBreaks,high,shotLog:[...s.shotLog,...logs]});
+        get().finishFrame(nextScores[1]>nextScores[2]?1:2);
+        return;
+      }
+      nextBalls=nextBalls.map(b=>b.id==='cue'?{...b,active:false}:b);
+      nextBalls=respawnColour('black',nextBalls.map(b=>b.type==='black'?{...b,active:false}:b));
+      const spot=nearestCuePlacement(-1.16,0.16,nextBalls);
+      nextBalls=nextBalls.map(b=>b.id==='cue'?{...b,...spot,active:true,y:0,scale:1,potting:false}:b);
+      nextTurn=Math.random()<0.5?1:2;
+      nextBreaks={1:0,2:0};
+      nextTarget='black';
+      nextGameState='placing';
+      needsPlacement=true;
+      log('Scores level. Re-spotted black. Play from the D.');
     }
 
     set({
+      high, foulValue,
+      cuePower:0, cueSpin:{x:0,y:0},
       balls: nextBalls,
       turn: nextTurn,
       scores: nextScores,

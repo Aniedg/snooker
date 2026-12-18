@@ -11,7 +11,7 @@ export const CORNER_RADIUS = 0.082;
 export const MIDDLE_RADIUS = 0.075;
 const CORNER_OFFSET = 0.03;
 const MIDDLE_OFFSET = 0.038;
-export const CORNER_MOUTH = Math.sqrt(CORNER_RADIUS ** 2 - CORNER_OFFSET ** 2);
+export const CORNER_MOUTH = Math.sqrt(CORNER_RADIUS ** 2 - CORNER_OFFSET ** 2) - CORNER_OFFSET;
 export const MIDDLE_MOUTH = Math.sqrt(MIDDLE_RADIUS ** 2 - MIDDLE_OFFSET ** 2);
 
 export const POCKETS = [
@@ -89,9 +89,11 @@ export function updatePhysics(balls, delta, callbacks = {}) {
         b.potProgress = t;
         const pk = POCKETS.find(pocket => pocket.id === b.potTarget);
         if (pk) {
-          const drift = Math.exp(-t * 9);
-          b.x += (b.potVX || 0) * dt * drift + (pk.x - b.x) * Math.min(1, dt * 5);
-          b.z += (b.potVZ || 0) * dt * drift + (pk.z - b.z) * Math.min(1, dt * 5);
+          // The throat wall contains a fast entry while gravity takes over.
+          const u = Math.min(1,t/0.105);
+          const drift = t*(1-u)**2;
+          b.x = pk.x + (b.entryX-pk.x)*(1-u)**2 + b.potVX*drift;
+          b.z = pk.z + (b.entryZ-pk.z)*(1-u)**2 + b.potVZ*drift;
         }
         b.y = -0.5 * 9.8 * t * t;
         b.scale = 1;
@@ -219,6 +221,8 @@ export function updatePhysics(balls, delta, callbacks = {}) {
           b.potting   = true;
           b.potTarget = pk.id;
           b.potProgress = 0;
+          b.entryX = b.x;
+          b.entryZ = b.z;
           b.potVX = b.vx;
           b.potVZ = b.vz;
           b.vx = 0; b.vz = 0;

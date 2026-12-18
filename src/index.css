@@ -723,3 +723,20 @@ html, body, #root {
   .player-score { font-size: 1.25rem; }
   .power-panel { bottom: 58px; }
 }
+
+.match-screen { position:absolute; inset:0; z-index:20; display:grid; place-items:center; overflow:auto; padding:18px; background:linear-gradient(110deg,#04170ff2,#06281ab0 55%,#03130a66); }
+.match-setup { width:min(410px,100%); padding:clamp(20px,4vw,36px); color:#efecdf; background:#101d17f7; border:1px solid #af996658; border-radius:6px; box-shadow:0 22px 72px #0006; }
+.match-setup small { color:#d4bc89; letter-spacing:.28em; font-size:10px; }
+.match-setup h1 { font:normal clamp(42px,8vw,64px)/1.15 Georgia,serif; letter-spacing:-.045em; margin:4px 0 24px; }
+.match-setup p { font-size:13px; color:#bec6bd; margin:12px 0 24px; }
+.match-setup label { padding:12px 0; border-top:1px solid #ffffff1c; display:flex; align-items:center; justify-content:space-between; font-size:14px; min-height:48px; }
+.match-setup select,.options button { background:#182e24; color:inherit; border:1px solid #ffffff30; padding:9px; font:inherit; border-radius:3px; cursor:pointer; }
+.options { display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:13px; }
+.options button[aria-pressed=true] { background:#365942; border-color:#c9b687; }
+.match-setup input { accent-color:#bba16e; width:18px; height:18px; }
+.match-setup>button { width:100%; margin-top:14px; padding:12px; font-size:14px; }
+.gameover-card p { margin-bottom:20px; }
+.hint-bar { bottom:58px; }
+.controls-bar { flex-wrap:wrap; max-width:calc(100% - 32px); }
+@media(max-width:1100px) { .hint-bar { display:none; } .shot-log { bottom:92px; } .placement-banner { bottom:96px; } .shot-log:has(~.controls-bar) { max-width:22vw; } }
+@media(max-width:720px) { .shot-log { display:none; } .power-panel { bottom:95px; } .gameover-card { padding:24px 12px; } }

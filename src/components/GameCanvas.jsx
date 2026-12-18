@@ -6,6 +6,7 @@ import { useGameStore } from '../hooks/useGameStore';
 import { BALL_RADIUS } from '../physics/engine';
 import { setInterpolationAlpha } from '../physics/renderState';
 import Table from './Table';
+import ClubRoom from './ClubRoom';
 import Ball from './Ball';
 import Cue from './Cue';
 import {
@@ -67,7 +68,7 @@ function SpotLightWithTarget({ x }) {
           target={target}
           angle={0.65}
           penumbra={0.7}
-          intensity={7.5}
+          intensity={6.2}
           decay={2}
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -101,7 +102,7 @@ function CameraController() {
     if ((cameraMode !== 'aim' || gameState === 'nominating') && gameState !== 'moving') return;
     const cue = balls.find(b => b.id === 'cue');
     if (!cue) return;
-    const moving = gameState === 'moving';
+    const moving = gameState === 'moving' && useGameStore.getState().shotStrokeFrame>4;
     const distance = moving ? 2.6 : 1.9;
     const height = moving ? 0.7 : 0.42;
     const behind = cueAngle + Math.PI;
@@ -122,6 +123,7 @@ export default function GameCanvas() {
   const gameState      = useGameStore(s => s.gameState);
   const cameraMode     = useGameStore(s => s.cameraMode);
   const balls          = useGameStore(s => s.balls);
+  const computer = useGameStore(s=>s.mode==='solo' && s.turn===2);
   const placeCueBall   = useGameStore(s => s.placeCueBall);
   const updateCueAngle = useGameStore(s => s.updateCueAngle);
   const startCharging  = useGameStore(s => s.startCharging);
@@ -150,16 +152,22 @@ export default function GameCanvas() {
       mode: 'angle', // start by rotating angle
     };
     pointerDownRef.current = true;
+    e.target.setPointerCapture(e.pointerId);
     startCharging();
   }, [gameState, startCharging, placeCueBall]);
 
   const onPointerMove = useCallback((e) => {
     if (!pointerDownRef.current || !dragRef.current) return;
 
+    const dy = e.clientY - dragRef.current.startY;
+    if (dy > 6 || dragRef.current.mode==='power') {
+      dragRef.current.mode='power';
+      useGameStore.getState().setPower(Math.max(0,dy-6)/180);
+    }
     const dx = e.clientX - dragRef.current.startX;
 
     // Horizontal drag → orbit aim angle
-    const sensitivity = 0.008; // radians per pixel
+    const sensitivity = e.shiftKey ? 0.00015 : 0.0035; // radians per pixel
     const newAngle = dragRef.current.startAngle + dx * sensitivity;
     updateCueAngle(newAngle);
   }, [updateCueAngle]);
@@ -168,6 +176,7 @@ export default function GameCanvas() {
     if (!pointerDownRef.current) return;
     pointerDownRef.current = false;
     stopCharging();
+    if (dragRef.current?.mode==='power') useGameStore.getState().shoot();
     dragRef.current = null;
   }, [stopCharging]);
 
@@ -187,10 +196,10 @@ export default function GameCanvas() {
       >
         {/* ── Environment ──────────────────────────────────────────────── */}
         <color attach="background" args={['#0a0d0b']} />
-        <fog attach="fog" args={['#0a0d0b', 6, 18]} />
+        <fog attach="fog" args={['#101511', 3.8, 12]} />
 
         {/* ── Lighting ─────────────────────────────────────────────────── */}
-        <ambientLight intensity={0.62} />
+        <hemisphereLight args={["#fff8e9","#90705a",0.72]} />
 
         {/* Three overhead pendant lights — pointing straight down */}
         {[-1.1, 0, 1.1].map((x, i) => (
@@ -214,6 +223,7 @@ export default function GameCanvas() {
         <PocketDropWatcher />
 
         {/* ── Scene ────────────────────────────────────────────────────── */}
+        <ClubRoom />
         <Table />
 
         {balls.map(ball => (
@@ -223,7 +233,7 @@ export default function GameCanvas() {
         <Cue />
 
         {/* ── Invisible interaction plane at cue-ball height (only in aiming/placing and cameraMode === aim) ── */}
-        {((cameraMode === 'aim' && gameState === 'aiming') || gameState === 'placing') && (
+        {!computer && cameraMode === 'aim' && ['aiming','placing'].includes(gameState) && (
           <mesh
             rotation={[-Math.PI / 2, 0, 0]}
             position={[0, BALL_RADIUS * 0.5, 0]}
@@ -231,6 +241,7 @@ export default function GameCanvas() {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerCancel={()=>{pointerDownRef.current=false; dragRef.current=null; stopCharging();}}
           >
             <planeGeometry args={[12, 8]} />
             <meshBasicMaterial />

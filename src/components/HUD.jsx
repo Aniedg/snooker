@@ -23,7 +23,7 @@ const TARGET_COLOR_MAP = {
   black:  { bg: '#181818', text: '#fff', label: 'Black (7)' },
 };
 
-export default function HUD({ onOpenRules }) {
+export default function HUD({ onOpenRules, onMenu }) {
   const turn          = useGameStore(s => s.turn);
   const scores        = useGameStore(s => s.scores);
   const breaks        = useGameStore(s => s.breaks);
@@ -116,12 +116,21 @@ export default function HUD({ onOpenRules }) {
 
   const redsLeft = balls.filter(b => b.type === 'red' && b.active).length;
   const targetInfo = TARGET_COLOR_MAP[targetBallType] || TARGET_COLOR_MAP.red;
-  const isNominating = gameState === 'nominating';
-  const isPlacing    = gameState === 'placing';
+  const solo=useGameStore(s=>s.mode==='solo');
+  const high=useGameStore(s=>s.high);
+  const winner=useGameStore(s=>s.winner);
+  const foulValue=useGameStore(s=>s.foulValue);
+  const decideFoul=useGameStore(s=>s.decideFoul);
+  const finishFrame=useGameStore(s=>s.finishFrame);
+  const [concede,setConcede]=React.useState(false);
+  const computer=solo && turn===2;
+  const name=n=>solo?(n===1?'You':'Computer'):'Player '+n;
+  const isNominating = !computer && gameState==='nominating';
+  const isPlacing = !computer && gameState==='placing';
   const isGameover   = gameState === 'gameover';
 
   const maxScore   = Math.max(scores[1], scores[2], 1);
-  const winner = scores[1] > scores[2] ? 1 : scores[2] > scores[1] ? 2 : 0;
+
 
   return (
     <div className="hud-root">
@@ -131,7 +140,7 @@ export default function HUD({ onOpenRules }) {
 
         {/* Player 1 */}
         <div className={`player-panel ${turn === 1 ? 'active' : ''}`}>
-          <div className="player-label">PLAYER 1</div>
+          <div className="player-label">{name(1)}</div>
           <div className="player-score">{scores[1]}</div>
           {breaks[1] > 0 && (
             <div className="break-counter">Break: {breaks[1]}</div>
@@ -150,12 +159,12 @@ export default function HUD({ onOpenRules }) {
           <div className="target-badge" style={{ '--ball-color': targetInfo.bg }}>
             {targetInfo.label}
           </div>
-          <div className="turn-text">PLAYER {turn}'S TURN</div>
+          <div className="turn-text">{computer?'Computer':solo?'Your turn':name(turn)}</div>
         </div>
 
         {/* Player 2 */}
         <div className={`player-panel ${turn === 2 ? 'active' : ''}`}>
-          <div className="player-label">PLAYER 2</div>
+          <div className="player-label">{name(2)}</div>
           <div className="player-score">{scores[2]}</div>
           {breaks[2] > 0 && (
             <div className="break-counter">Break: {breaks[2]}</div>
@@ -254,30 +263,32 @@ export default function HUD({ onOpenRules }) {
       {isGameover && (
         <div className="gameover-overlay">
           <div className="gameover-card">
-            <div className="gameover-title">Frame over</div>
+            <div className="gameover-title">{name(winner)} {solo && winner===1?'win':'wins'} the frame</div>
+            <p>Highest breaks {high[1]} – {high[2]}</p>
             <div className="final-scores">
               <div className={`final-player ${winner === 1 ? 'winner' : ''}`}>
-                <div>Player 1</div>
+                <div>{name(1)}</div>
                 <div className="final-score-num">{scores[1]}</div>
                 {winner === 1 && <div className="winner-tag">WINNER</div>}
               </div>
               <div className="final-dash">—</div>
               <div className={`final-player ${winner === 2 ? 'winner' : ''}`}>
-                <div>Player 2</div>
+                <div>{name(2)}</div>
                 <div className="final-score-num">{scores[2]}</div>
                 {winner === 2 && <div className="winner-tag">WINNER</div>}
               </div>
             </div>
             {winner === 0 && <div className="tie-text">It's a tie!</div>}
             <button className="confirm-btn restart-btn" onClick={resetGame}>
-              New frame
+              Play again
             </button>
+            <button className="ctrl-btn" onClick={onMenu}>Change mode</button>
           </div>
         </div>
       )}
 
       {/* ── POWER & SPIN CONTROL PANEL (right side) ────────────────────── */}
-      {gameState === 'aiming' && (
+      {!computer && gameState === 'aiming' && (
         <div className="power-panel">
           {/* Spin Selector */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -362,7 +373,7 @@ export default function HUD({ onOpenRules }) {
                 i === 0 ? 'log-recent' : ''
               }`}
             >
-              {msg}
+              {solo ? msg.replaceAll('Player 2','Computer').replaceAll('Player 1','You') : msg}
             </div>
           ))}
         </div>
@@ -370,7 +381,7 @@ export default function HUD({ onOpenRules }) {
 
       {/* ── CONTROLS PANEL ──────────────────────────────────────────────── */}
       <div className="controls-bar">
-        {(gameState === 'aiming' || gameState === 'placing') && (
+        {!computer && (gameState === 'aiming' || gameState === 'placing') && (
           <button
             className={`ctrl-btn camera-toggle-btn ${cameraMode === 'free' ? 'active-free-look' : ''}`}
             onClick={() => setCameraMode(cameraMode === 'aim' ? 'free' : 'aim')}
@@ -385,14 +396,27 @@ export default function HUD({ onOpenRules }) {
           {difficulty === 'easy' ? 'Guides on' : 'Guides off'}
         </button>
         <button className="ctrl-btn" onClick={onOpenRules}>Rules</button>
-        <button className="ctrl-btn danger" onClick={resetGame}>New frame</button>
+        <button className="ctrl-btn" onClick={onMenu}>Match menu</button>
+        {!computer && ['placing','aiming','nominating','foul'].includes(gameState) &&
+          <button className="ctrl-btn danger" onClick={()=>setConcede(true)}>Concede</button>}
         {SUPPORT_URL && <a className="ctrl-btn support-link" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>}
       </div>
 
+      {concede && <div className="modal-backdrop" style={{pointerEvents:'auto'}}>
+        <div className="match-setup">Concede this frame to {name(3-turn)}?
+          <button className="confirm-btn" onClick={()=>{setConcede(false);finishFrame(3-turn)}}>Concede frame</button>
+          <button className="ctrl-btn" onClick={()=>setConcede(false)}>Cancel</button>
+        </div></div>}
+      {gameState==='foul' && !computer && <div className="placement-banner">
+        <span>Foul · {foulValue} points to {name(turn)}</span>
+        <button className="confirm-btn" onClick={()=>decideFoul(false)}>Take shot</button>
+        <button className="ctrl-btn" onClick={()=>decideFoul(true)}>Ask opponent to play again</button>
+      </div>}
+      {computer && !isGameover && gameState!=='moving' && <div className="hint-bar">Computer lining up</div>}
       {/* ── AIMING HINT ─────────────────────────────────────────────────── */}
-      {gameState === 'aiming' && !cueBallInHand && (
+      {!computer && gameState === 'aiming' && !cueBallInHand && (
         <div className="hint-bar">
-          Drag to aim and set power. Release to strike.
+          Drag sideways to aim · Shift for fine aim · Pull down and release to strike
         </div>
       )}
       {gameState === 'moving' && (

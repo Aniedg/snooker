@@ -9,6 +9,7 @@ const _rollAxis = new THREE.Vector3();
 
 export default function Ball({ id, color }) {
   const meshRef = useRef();
+  const shadow = useRef();
 
   useFrame((_, delta) => {
     if (!meshRef.current) return;
@@ -25,6 +26,8 @@ export default function Ball({ id, color }) {
       (previous ? (previous.y ?? 0) + ((ball.y ?? 0) - (previous.y ?? 0)) * alpha : (ball.y ?? 0)) + BALL_RADIUS,
       previous ? previous.z + (ball.z - previous.z) * alpha : ball.z,
     );
+    shadow.current.visible=ball.active && !ball.potting;
+    shadow.current.position.set(meshRef.current.position.x,0.00035,meshRef.current.position.z);
     meshRef.current.scale.setScalar(ball.scale ?? 1);
 
     // Visual rolling rotation (no-slip: ω = v / r)
@@ -37,6 +40,13 @@ export default function Ball({ id, color }) {
   });
 
   return (
+    <>
+    <mesh ref={shadow} rotation={[-Math.PI/2,0,0]}>
+      <planeGeometry args={[BALL_RADIUS*3,BALL_RADIUS*3]} />
+      <shaderMaterial transparent depthWrite={false}
+        vertexShader={`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+        fragmentShader={`varying vec2 vUv;void main(){float r=length(vUv-.5);gl_FragColor=vec4(.005,.012,.006,.68*(1.-smoothstep(.05,.48,r)));}`} />
+    </mesh>
     <mesh ref={meshRef} castShadow receiveShadow position={[0, -10, 0]}>
       <sphereGeometry args={[BALL_RADIUS, 48, 48]} />
       <meshPhysicalMaterial
@@ -46,8 +56,9 @@ export default function Ball({ id, color }) {
         clearcoat={0.72}
         clearcoatRoughness={0.12}
         reflectivity={0.6}
-        envMapIntensity={0.6}
+        envMapIntensity={0.85}
       />
     </mesh>
+    </>
   );
 }
