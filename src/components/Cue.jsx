@@ -7,12 +7,10 @@ import { cueClearance } from '../utils/cueClearance';
 export default function Cue() {
   const gameState     = useGameStore(s => s.gameState);
   const cueAngle      = useGameStore(s => s.cueAngle);
-  const cuePower      = useGameStore(s => s.cuePower);
   const balls         = useGameStore(s => s.balls);
   const cueBallInHand = useGameStore(s => s.cueBallInHand);
   const difficulty    = useGameStore(s => s.difficulty);
   const shotAngle = useGameStore(s => s.shotAngle);
-  const shotPower = useGameStore(s => s.shotPower);
   const shotStrokeFrame = useGameStore(s => s.shotStrokeFrame);
   const shotCuePosition = useGameStore(s => s.shotCuePosition);
 
@@ -30,16 +28,12 @@ export default function Cue() {
 
   // Set parameters depending on mode
   let activeAngle = cueAngle;
-  let activePower = cuePower;
+  if (isStriking) activeAngle = shotAngle;
 
-  if (isStriking) {
-    activeAngle = shotAngle;
-    activePower = shotStrokeFrame <= 4
-      ? shotPower * (1 - (shotStrokeFrame / 4) ** 2)
-      : 0.26 * ((shotStrokeFrame - 4) / 9) ** 2;
-  }
-
-  const pullback = activePower * 0.19;
+  // The cue rests near the white; only the brief stroke moves it.
+  const pullback = isStriking
+    ? shotStrokeFrame <= 4 ? (4 - shotStrokeFrame) * 0.012 : -0.014 + (shotStrokeFrame - 4) * 0.006
+    : 0;
   const contact = isStriking ? shotCuePosition.spin : spin;
   const side = contact.x * 0.011;
   const px = cue.x - Math.sin(activeAngle)*side;

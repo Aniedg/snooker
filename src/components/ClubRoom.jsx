@@ -1,34 +1,6 @@
 import { Environment, Lightformer } from '@react-three/drei';
-import { useMemo } from 'react';
-import * as THREE from 'three';
 
 const halfPi = Math.PI / 2;
-
-// A leather-covered pocket iron wraps around the outside of the opening.
-export function PocketIron({ pocket }) {
-  const { x, z, r } = pocket;
-  const profile = useMemo(() => {
-    const shape = new THREE.Shape();
-    const lip = r + 0.001;
-    const outer = lip + 0.026;
-    shape.moveTo(lip, 0);
-    shape.absarc(0, 0, lip, 0, Math.PI, false);
-    shape.lineTo(-outer, 0);
-    shape.absarc(0, 0, outer, Math.PI, 0, true);
-    shape.closePath();
-    return shape;
-  }, [r]);
-  return <group rotation={[0,Math.atan2(x && Math.sign(x),Math.sign(z)),0]}>
-    <mesh rotation={[halfPi,0,0]} position={[0,0.054,0]} castShadow receiveShadow>
-      <extrudeGeometry args={[profile,{depth:0.073,bevelSize:0.002,bevelThickness:0.003,bevelSegments:4,curveSegments:24}]} />
-      <meshStandardMaterial color="#744329" roughness={0.65} />
-    </mesh>
-    <mesh rotation={[halfPi,0,0]} position={[0,0.057,0]}>
-      <torusGeometry args={[r+0.019,0.0012,6,48,Math.PI]} />
-      <meshStandardMaterial color="#bf9460" roughness={0.75} />
-    </mesh>
-  </group>;
-}
 
 function Wall() {
   return <group position={[0,0,-5.2]}>

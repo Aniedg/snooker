@@ -126,11 +126,9 @@ export default function GameCanvas() {
   const computer = useGameStore(s=>s.mode==='solo' && s.turn===2);
   const placeCueBall   = useGameStore(s => s.placeCueBall);
   const updateCueAngle = useGameStore(s => s.updateCueAngle);
-  const startCharging  = useGameStore(s => s.startCharging);
-  const stopCharging   = useGameStore(s => s.stopCharging);
 
   // ── Input tracking refs (never trigger re-renders) ────────────────────────
-  const dragRef      = useRef(null); // { mode, startX, startZ, startAngle, startPower }
+  const dragRef      = useRef(null); // aim drag only
   const pointerDownRef = useRef(false);
 
   // ── Pointer handlers on the invisible table plane ─────────────────────────
@@ -146,24 +144,15 @@ export default function GameCanvas() {
     // Record start of aim drag
     dragRef.current = {
       startX: e.clientX,
-      startY: e.clientY,
       startAngle: useGameStore.getState().cueAngle,
-      startPower: 0,
-      mode: 'angle', // start by rotating angle
     };
     pointerDownRef.current = true;
     e.target.setPointerCapture(e.pointerId);
-    startCharging();
-  }, [gameState, startCharging, placeCueBall]);
+  }, [gameState, placeCueBall]);
 
   const onPointerMove = useCallback((e) => {
     if (!pointerDownRef.current || !dragRef.current) return;
 
-    const dy = e.clientY - dragRef.current.startY;
-    if (dy > 6 || dragRef.current.mode==='power') {
-      dragRef.current.mode='power';
-      useGameStore.getState().setPower(Math.max(0,dy-6)/180);
-    }
     const dx = e.clientX - dragRef.current.startX;
 
     // Horizontal drag → orbit aim angle
@@ -175,10 +164,8 @@ export default function GameCanvas() {
   const onPointerUp = useCallback(() => {
     if (!pointerDownRef.current) return;
     pointerDownRef.current = false;
-    stopCharging();
-    if (dragRef.current?.mode==='power') useGameStore.getState().shoot();
     dragRef.current = null;
-  }, [stopCharging]);
+  }, []);
 
   // Prevent browser scroll from eating drag events
   useEffect(() => {
@@ -241,7 +228,7 @@ export default function GameCanvas() {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={()=>{pointerDownRef.current=false; dragRef.current=null; stopCharging();}}
+            onPointerCancel={()=>{pointerDownRef.current=false; dragRef.current=null;}}
           >
             <planeGeometry args={[12, 8]} />
             <meshBasicMaterial />

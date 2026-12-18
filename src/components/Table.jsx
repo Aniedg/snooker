@@ -1,5 +1,4 @@
 import { RoundedBox } from '@react-three/drei';
-import { PocketIron } from './ClubRoom';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { POCKETS, CUSHIONS, LX, SZ, CORNER_MOUTH, MIDDLE_MOUTH } from '../physics/engine';
@@ -177,7 +176,6 @@ export default function Table() {
       {/* Recessed leather throats sit below the actual cloth cutouts. */}
       {POCKETS.map(pk => (
         <group key={pk.id} position={[pk.x, 0, pk.z]}>
-          <PocketIron pocket={pk} />
           <mesh position={[0, -0.074, 0]}>
             <cylinderGeometry args={[pk.r, pk.r * 0.86, 0.15, 32, 1, true]} />
             <meshStandardMaterial color="#110b06" roughness={1} side={THREE.DoubleSide} />

@@ -108,3 +108,17 @@ test('follow and draw separate after cue-ball contact', () => {
   };
   assert.ok(afterContact(1) - afterContact(-1) > 0.45);
 });
+
+test('opposite side spin throws a contacted object ball in opposite directions',()=>{
+  const impact = spinX => {
+    let balls=[
+      {...ball(-0.1,0,2,0),id:'cue',spinX,shotSpeed:2,shotAngle:0},
+      {...ball(0,0),id:'object'},
+    ];
+    for(let i=0;i<4;i++) balls=updatePhysics(balls,1/60);
+    return balls[1].vz;
+  };
+  assert.ok(impact(1)>0);
+  assert.ok(impact(-1)<0);
+  assert.ok(impact(1)-impact(-1)<0.2);
+});

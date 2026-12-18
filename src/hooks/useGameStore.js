@@ -91,7 +91,6 @@ export const useGameStore = create((set, get) => ({
   cueSpin: { x: 0, y: 0 },
   cueAngle: 0,          // pointing down the table initially
   cuePower: 0,
-  isChargingShot: false,
   shotStrokeFrame: 0,
   shotCuePosition: null,
 
@@ -133,14 +132,14 @@ export const useGameStore = create((set, get) => ({
     targetBallType: 'red', nominatedColour: null, cameraMode: 'aim',
     closeMissOccurred: false,
     gameState: 'placing', cueBallInHand: true,
-    cueAngle: 0, cuePower: 0, isChargingShot: false,
+    cueAngle: 0, cuePower: 0,
     cueSpin: { x: 0, y: 0 },
     firstBallHit: null, pottedThisShot: [],
     shotAngle: 0,
     shotPower: 0,
     shotCuePosition: null,
     shotStrokeFrame: 0,
-    shotLog: ['Break off from the D.'],
+    shotLog: [get().mode==='practice'?'Practice: place the white in the D.':'Break off from the D.'],
   }),
 
   placeCueBall: (x, z) => {
@@ -170,9 +169,6 @@ export const useGameStore = create((set, get) => ({
   setCameraMode: (mode) => set({ cameraMode: mode }),
   setCueSpin: (x, y) => set({ cueSpin: { x, y } }),
   recordCloseMiss: () => set({ closeMissOccurred: true }),
-
-  startCharging: () => set({ isChargingShot: true }),
-  stopCharging: () => set({ isChargingShot: false }),
 
   setDifficulty: (diff) => set({ difficulty: diff }),
   shoot: () => {
@@ -209,8 +205,7 @@ export const useGameStore = create((set, get) => ({
       firstBallHit: null,
       pottedThisShot: [],
       cuePower: 0,
-      isChargingShot: false,
-      shotAngle: cueAngle,
+          shotAngle: cueAngle,
       shotPower: cuePower,
     }));
   },
@@ -295,6 +290,21 @@ export const useGameStore = create((set, get) => ({
 
     const cueBall = balls.find(b => b.id === 'cue');
     const cuePotted = !cueBall || !cueBall.active || cueBall.potting;
+    if (s.mode === 'practice') {
+      const objectsLeft = balls.some(b => b.id !== 'cue' && b.active && !b.potting);
+      const spot = cuePotted ? nearestCuePlacement(-1.16, 0.16, balls) : null;
+      set({
+        balls: cuePotted && spot ? balls.map(b => b.id === 'cue'
+          ? { ...b, ...spot, y: 0, vx: 0, vz: 0, active: true, potting: false, scale: 1, spinX: 0, spinY: 0 } : b) : balls,
+        gameState: objectsLeft ? cuePotted ? 'placing' : 'aiming' : 'gameover',
+        cueBallInHand: cuePotted && objectsLeft,
+        cuePower: 0, cueSpin: { x: 0, y: 0 }, cameraMode: 'aim',
+        shotLog: [...s.shotLog.slice(-15), objectsLeft
+          ? cuePotted ? 'White potted. Place it in the D.' : s.pottedThisShot.length ? 'Ball potted.' : 'Play on.'
+          : 'Table cleared.'],
+      });
+      return;
+    }
     const redsOnTable = balls.filter(b => b.type === 'red' && b.active && !b.potting);
     const redsLeft = redsOnTable.length > 0;
 

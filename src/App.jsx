@@ -38,13 +38,13 @@ function Setup({onStart,onCancel}) {
     <section className="match-setup">
       <small>ONE FRAME</small>
       <h1>Snooker</h1>
-      <div className="options">{['solo','local'].map(m=>
-        <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==='solo'?'Single player':'Local multiplayer'}</button>)}</div>
-      <p>{mode==='solo'?'Play against the computer.':'Two players take turns on this device.'}</p>
+      <div className="options">{['practice','solo','local'].map(m=>
+        <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==='practice'?'Solo practice':m==='solo'?'Vs computer':'Local multiplayer'}</button>)}</div>
+      <p>{mode==='practice'?'Play the table at your own pace. No opponent, turns, or foul penalties.':mode==='solo'?'Play against the computer.':'Two players take turns on this device.'}</p>
       {mode==='solo' && <label>Opponent<select value={skill} onChange={e=>setSkill(e.target.value)}>
         <option value="club">Club</option><option value="expert">Expert</option></select></label>}
       <label>Aiming guides<input type="checkbox" checked={guides} onChange={()=>setGuides(!guides)} /></label>
-      <button className="confirm-btn" onClick={()=>onStart(mode,skill,guides?'easy':'hard')}>Start match</button>
+      <button className="confirm-btn" onClick={()=>onStart(mode,skill,guides?'easy':'hard')}>{mode==='practice'?'Start practice':'Start match'}</button>
       {onCancel && <button className="ctrl-btn" onClick={onCancel}>Resume</button>}
     </section>
   </div>;

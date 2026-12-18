@@ -740,3 +740,6 @@ html, body, #root {
 .controls-bar { flex-wrap:wrap; max-width:calc(100% - 32px); }
 @media(max-width:1100px) { .hint-bar { display:none; } .shot-log { bottom:92px; } .placement-banner { bottom:96px; } .shot-log:has(~.controls-bar) { max-width:22vw; } }
 @media(max-width:720px) { .shot-log { display:none; } .power-panel { bottom:95px; } .gameover-card { padding:24px 12px; } }
+
+.practice-scoreboard { grid-template-columns: 1fr; width: max-content; max-width: calc(100% - 16px); }
+.practice-scoreboard .center-info { border: 0; text-align: center; }

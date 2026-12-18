@@ -109,8 +109,8 @@ export function updatePhysics(balls, delta, callbacks = {}) {
 
       b.x += b.vx * dt;
       b.z += b.vz * dt;
-      if (b.spinX) b.spinX *= Math.exp(-0.8 * dt);
-      if (b.spinY) b.spinY *= Math.exp(-0.8 * dt);
+      if (b.spinX) b.spinX *= Math.exp(-0.48 * dt);
+      if (b.spinY) b.spinY *= Math.exp(-0.48 * dt);
 
       // Rolling friction: constant deceleration, stops cleanly
       const spd = Math.hypot(b.vx, b.vz);
@@ -151,10 +151,10 @@ export function updatePhysics(balls, delta, callbacks = {}) {
             // Tangential slip from retained sidespin; transfer consumes spin.
             if (b.id === 'cue' && Math.abs(b.spinX || 0) > 0.001) {
               const tx = -nz, tz = nx;
-              const slip = b.spinX * Math.min(0.33, Math.abs(vn) * 0.18);
+              const slip = b.spinX * Math.min(0.43, Math.abs(vn) * 0.24);
               b.vx += tx * slip;
               b.vz += tz * slip;
-              b.spinX *= 0.52;
+              b.spinX *= 0.43;
             }
 
             onCushionCollisionAudio(Math.abs(vn), b.x);
@@ -189,13 +189,26 @@ export function updatePhysics(balls, delta, callbacks = {}) {
             a.vx -= imp * nx; a.vz -= imp * nz;
             b.vx += imp * nx; b.vz += imp * nz;
 
-            // Follow/draw releases stored rotation after the cue ball hits.
+            // Rotation transfers at the contact: follow/draw changes cue-ball
+            // travel, and side spin gives the object ball a small throw.
             const cueBall = a.id === 'cue' ? a : b.id === 'cue' ? b : null;
-            if (cueBall && Math.abs(cueBall.spinY || 0) > 0.001) {
-              const kick = cueBall.spinY * Math.min(0.62, (cueBall.shotSpeed || 0) * 0.16);
-              cueBall.vx += Math.cos(cueBall.shotAngle) * kick;
-              cueBall.vz += Math.sin(cueBall.shotAngle) * kick;
-              cueBall.spinY = 0;
+            const objectBall = cueBall === a ? b : a;
+            if (cueBall) {
+              if (Math.abs(cueBall.spinY || 0) > 0.001) {
+                const kick = cueBall.spinY * Math.min(0.8, (cueBall.shotSpeed || 0) * 0.28);
+                cueBall.vx += Math.cos(cueBall.shotAngle) * kick;
+                cueBall.vz += Math.sin(cueBall.shotAngle) * kick;
+                cueBall.spinY = 0;
+              }
+              if (Math.abs(cueBall.spinX || 0) > 0.001) {
+                const throwSpeed = cueBall.spinX * Math.min(0.085, Math.abs(vn) * 0.045);
+                const tx = -Math.sin(cueBall.shotAngle), tz = Math.cos(cueBall.shotAngle);
+                objectBall.vx += tx * throwSpeed;
+                objectBall.vz += tz * throwSpeed;
+                cueBall.vx -= tx * throwSpeed;
+                cueBall.vz -= tz * throwSpeed;
+                cueBall.spinX *= 0.65;
+              }
             }
 
             // Track first object ball the cue ball touches

@@ -59,3 +59,32 @@ test('level final black is re-spotted, then the first foul ends the frame',()=>{
   assert.equal(get().mode,'solo');
   assert.equal(get().scores[2],0);
 });
+
+test('practice keeps the table after a miss and leaves potted colours down',()=>{
+  start('practice');
+  store.setState({firstBallHit:null,pottedThisShot:[{id:'blue',type:'blue'}],
+    balls:get().balls.map(b=>b.id==='blue'?{...b,active:false}:b)});
+  get().evaluateShot();
+  assert.equal(get().gameState,'aiming');
+  assert.equal(get().turn,1);
+  assert.equal(get().scores[2],0);
+  assert.equal(get().balls.find(b=>b.id==='blue').active,false);
+});
+test('practice returns a potted white to the D without handing off the table',()=>{
+  start('practice');
+  store.setState({balls:get().balls.map(b=>b.id==='cue'?{...b,active:false}:b),
+    pottedThisShot:[{id:'cue',type:'cue'}]});
+  get().evaluateShot();
+  assert.equal(get().gameState,'placing');
+  assert.equal(get().turn,1);
+  assert.equal(get().balls.find(b=>b.id==='cue').active,true);
+  get().confirmPlacement();
+  assert.equal(get().gameState,'aiming');
+});
+test('practice ends when all object balls are cleared',()=>{
+  start('practice');
+  store.setState({balls:get().balls.map(b=>b.id==='cue'?b:{...b,active:false})});
+  get().evaluateShot();
+  assert.equal(get().gameState,'gameover');
+  assert.equal(get().winner,null);
+});

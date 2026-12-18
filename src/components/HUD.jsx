@@ -117,6 +117,7 @@ export default function HUD({ onOpenRules, onMenu }) {
   const redsLeft = balls.filter(b => b.type === 'red' && b.active).length;
   const targetInfo = TARGET_COLOR_MAP[targetBallType] || TARGET_COLOR_MAP.red;
   const solo=useGameStore(s=>s.mode==='solo');
+  const practice=useGameStore(s=>s.mode==='practice');
   const high=useGameStore(s=>s.high);
   const winner=useGameStore(s=>s.winner);
   const foulValue=useGameStore(s=>s.foulValue);
@@ -125,6 +126,7 @@ export default function HUD({ onOpenRules, onMenu }) {
   const [concede,setConcede]=React.useState(false);
   const computer=solo && turn===2;
   const name=n=>solo?(n===1?'You':'Computer'):'Player '+n;
+  const objectsLeft=balls.filter(b=>b.id!=='cue' && b.active).length;
   const isNominating = !computer && gameState==='nominating';
   const isPlacing = !computer && gameState==='placing';
   const isGameover   = gameState === 'gameover';
@@ -136,7 +138,11 @@ export default function HUD({ onOpenRules, onMenu }) {
     <div className="hud-root">
 
       {/* ── TOP SCOREBOARD ──────────────────────────────────────────────── */}
-      <div className="scoreboard">
+      <div className={`scoreboard ${practice?'practice-scoreboard':''}`}>
+        {practice ? <div className="center-info">
+          <div className="reds-counter">Practice <span>· {objectsLeft} balls left</span></div>
+          <div className="turn-text">Open table · no opponent</div>
+        </div> : <>
 
         {/* Player 1 */}
         <div className={`player-panel ${turn === 1 ? 'active' : ''}`}>
@@ -174,6 +180,7 @@ export default function HUD({ onOpenRules, onMenu }) {
           </div>
           {turn === 2 && <div className="active-indicator" />}
         </div>
+        </>}
       </div>
 
       {/* ── COLOUR NOMINATION PANEL (right side overlay) ─────────────────── */}
@@ -263,8 +270,8 @@ export default function HUD({ onOpenRules, onMenu }) {
       {isGameover && (
         <div className="gameover-overlay">
           <div className="gameover-card">
-            <div className="gameover-title">{name(winner)} {solo && winner===1?'win':'wins'} the frame</div>
-            <p>Highest breaks {high[1]} – {high[2]}</p>
+            <div className="gameover-title">{practice?'Table cleared':`${name(winner)} ${solo && winner===1?'win':'wins'} the frame`}</div>
+            {!practice && <><p>Highest breaks {high[1]} – {high[2]}</p>
             <div className="final-scores">
               <div className={`final-player ${winner === 1 ? 'winner' : ''}`}>
                 <div>{name(1)}</div>
@@ -278,9 +285,9 @@ export default function HUD({ onOpenRules, onMenu }) {
                 {winner === 2 && <div className="winner-tag">WINNER</div>}
               </div>
             </div>
-            {winner === 0 && <div className="tie-text">It's a tie!</div>}
+            {winner === 0 && <div className="tie-text">It's a tie!</div>}</>}
             <button className="confirm-btn restart-btn" onClick={resetGame}>
-              Play again
+              {practice?'Rack again':'Play again'}
             </button>
             <button className="ctrl-btn" onClick={onMenu}>Change mode</button>
           </div>
@@ -362,7 +369,7 @@ export default function HUD({ onOpenRules, onMenu }) {
 
       {/* ── SHOT LOG ────────────────────────────────────────────────────── */}
       <div className="shot-log">
-        <div className="log-title">Frame notes</div>
+        <div className="log-title">{practice?'Practice notes':'Frame notes'}</div>
         <div className="log-entries">
           {[...shotLog].reverse().slice(0, 8).map((msg, i) => (
             <div
@@ -396,8 +403,9 @@ export default function HUD({ onOpenRules, onMenu }) {
           {difficulty === 'easy' ? 'Guides on' : 'Guides off'}
         </button>
         <button className="ctrl-btn" onClick={onOpenRules}>Rules</button>
+        {practice && <button className="ctrl-btn" onClick={resetGame}>Rack balls</button>}
         <button className="ctrl-btn" onClick={onMenu}>Match menu</button>
-        {!computer && ['placing','aiming','nominating','foul'].includes(gameState) &&
+        {!practice && !computer && ['placing','aiming','nominating','foul'].includes(gameState) &&
           <button className="ctrl-btn danger" onClick={()=>setConcede(true)}>Concede</button>}
         {SUPPORT_URL && <a className="ctrl-btn support-link" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>}
       </div>
@@ -416,7 +424,7 @@ export default function HUD({ onOpenRules, onMenu }) {
       {/* ── AIMING HINT ─────────────────────────────────────────────────── */}
       {!computer && gameState === 'aiming' && !cueBallInHand && (
         <div className="hint-bar">
-          Drag sideways to aim · Shift for fine aim · Pull down and release to strike
+          Drag sideways to aim · Shift for fine aim · Set power, then select Strike
         </div>
       )}
       {gameState === 'moving' && (
