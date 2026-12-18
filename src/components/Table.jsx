@@ -7,6 +7,53 @@ import { POCKETS, CUSHIONS, LX, SZ, CORNER_MOUTH, MIDDLE_MOUTH } from '../physic
 const TABLE_W = LX * 2;  // total felt play area width (X)
 const TABLE_D = SZ * 2; // total felt play area depth (Z)
 
+// Local +Z points out of the table. The leather runs from the two jaw
+// tips around the back of the pocket, leaving the cloth side open.
+const railInset = 0.028;
+const railWidth = 0.108;
+const middleTrim = 0.023;
+const leatherBevel = 0.003;
+
+function PocketBack({ pocket }) {
+  const { x, z, r, kind } = pocket;
+  const yaw = Math.atan2(Math.sign(x), Math.sign(z));
+  const profile = useMemo(() => {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const jaw = CUSHIONS.find(seg => seg.jaw && Math.hypot(seg.x1-x, seg.z1-z) < r+0.001);
+    const width = Math.abs((jaw.x2-x)*cos - (jaw.z2-z)*sin);
+    const depth = (jaw.x2-x)*sin + (jaw.z2-z)*cos;
+    const corner = kind === 'corner';
+    const offset = Math.abs(z)-SZ;
+    // Project the inner and outer edges of the cut timber into this frame.
+    const end = d => corner
+      ? [(CORNER_MOUTH+d)/Math.SQRT2, (d-CORNER_MOUTH-2*offset)/Math.SQRT2]
+      : [MIDDLE_MOUTH+middleTrim, d-offset];
+    const [u,v] = end(railInset);
+    const [a,b] = end(railInset+railWidth);
+    const shape = new THREE.Shape();
+    // The bevel expands into the opening along the vertical face.
+    const lip = r + leatherBevel;
+    shape.moveTo(-u,v);
+    shape.lineTo(-width,depth);
+    shape.bezierCurveTo(-width,depth+r*0.78, -r*0.65,lip, 0,lip);
+    shape.bezierCurveTo(r*0.65,lip, width,depth+r*0.78, width,depth);
+    shape.lineTo(u,v);
+    shape.lineTo(a,b);
+    const back = r+0.032;
+    shape.bezierCurveTo(a,back, a*0.55,back, 0,back);
+    shape.bezierCurveTo(-a*0.55,back, -a,back, -a,b);
+    shape.closePath();
+    return shape;
+  }, [x,z,r,kind,yaw]);
+
+  return <group rotation={[0,yaw,0]}>
+    <mesh position={[0,0.051,0]} rotation={[Math.PI/2,0,0]} castShadow receiveShadow>
+      <extrudeGeometry args={[profile,{depth:0.076,bevelSize:leatherBevel,bevelThickness:0.004,bevelSegments:5,curveSegments:24}]} />
+      <meshStandardMaterial color="#99613b" roughness={0.68} />
+    </mesh>
+  </group>;
+}
+
 export default function Table() {
   // ── Canvas-texture felt ───────────────────────────────────────────────────
   const feltTexture = useMemo(() => {
@@ -176,6 +223,7 @@ export default function Table() {
       {/* Recessed leather throats sit below the actual cloth cutouts. */}
       {POCKETS.map(pk => (
         <group key={pk.id} position={[pk.x, 0, pk.z]}>
+          <PocketBack pocket={pk} />
           <mesh position={[0, -0.074, 0]}>
             <cylinderGeometry args={[pk.r, pk.r * 0.86, 0.15, 32, 1, true]} />
             <meshStandardMaterial color="#110b06" roughness={1} side={THREE.DoubleSide} />
@@ -197,6 +245,10 @@ export default function Table() {
         const z = (seg.z1 + seg.z2) / 2;
         const outerX = Math.abs(dx) < 0.0001 ? Math.sign(x) : 0;
         const outerZ = Math.abs(dz) < 0.0001 ? Math.sign(z) : 0;
+        // Leave room for the flared middle jaws at the centre ends only.
+        const trim = outerZ ? middleTrim : 0;
+        const timberLength = length - trim;
+        const timberOffset = (outerZ-outerX)*(railInset+railWidth/2);
         return (
           <group key={i}>
             <mesh position={[x + outerX * (seg.jaw ? 0 : 0.018), 0.023,
@@ -218,17 +270,17 @@ export default function Table() {
                 <meshStandardMaterial color={cushionColor} roughness={0.85} />
               </mesh>
             ) : (
-              <group position={[x,0,z]} rotation={[0,angle,0]}>
-                <RoundedBox position={[0,0.02,outerZ*0.082-outerX*0.082]}
-                  args={[length,0.072,0.108]} radius={0.006} smoothness={3} castShadow receiveShadow>
+              <group position={[x+Math.sign(x)*trim/2,0,z]} rotation={[0,angle,0]}>
+                <RoundedBox position={[0,0.02,timberOffset]}
+                  args={[timberLength,0.072,railWidth]} radius={0.006} smoothness={3} castShadow receiveShadow>
                   <meshPhysicalMaterial map={woodTexture} roughness={0.44} clearcoat={0.35} clearcoatRoughness={0.27} />
                 </RoundedBox>
                 <mesh position={[0,0.0562,(outerZ-outerX)*0.115]}>
-                  <boxGeometry args={[length-0.012,0.0006,0.002]} />
+                  <boxGeometry args={[timberLength-0.012,0.0006,0.002]} />
                   <meshStandardMaterial color="#bd9054" metalness={0.45} roughness={0.38} />
                 </mesh>
                 <mesh position={[0,-0.086,(outerZ-outerX)*0.073]} castShadow>
-                  <boxGeometry args={[length,0.144,0.11]} />
+                  <boxGeometry args={[timberLength,0.144,0.11]} />
                   <meshStandardMaterial color="#392013" map={woodTexture} roughness={0.52} />
                 </mesh>
               </group>
